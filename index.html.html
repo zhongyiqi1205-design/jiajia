@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>佳家糕餅 - v18.1 修正版</title>
+    <style>
+        :root {
+            --m-orange: #E67E22; 
+            --m-light-orange: #FDF2E9;
+            --m-dark: #3E2723;
+            --m-bg: #FFFBF5;
+            --m-white: #FFFFFF;
+            --m-danger: #D32F2F;
+            --m-success: #2E7D32;
+        }
+        body {
+            font-family: "PingFang TC", "Microsoft JhengHei", serif;
+            background-color: var(--m-bg); color: var(--m-dark);
+            margin: 0; display: flex; flex-direction: column; height: 100vh;
+            overflow: hidden; touch-action: manipulation;
+        }
+        header {
+            background-color: var(--m-orange); color: white; padding: 10px 20px;
+            text-align: center; font-size: 24px; font-weight: bold;
+            display: flex; justify-content: space-between; align-items: center;
+            height: 50px; flex-shrink: 0;
+        }
+
+        #top-section { display: flex; height: 68%; padding: 10px; gap: 10px; overflow: hidden; flex-shrink: 0; }
+        
+        /* 產品區 */
+        .product-area {
+            flex: 1.4; padding: 10px;
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+            gap: 12px; overflow-y: auto;
+            background: rgba(255,255,255,0.3); border-radius: 15px;
+        }
+        .product-card {
+            background: var(--m-white); border-radius: 12px; padding: 22px 5px;
+            text-align: center; box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            cursor: pointer; border: 2px solid #EEE;
+        }
+        .product-card:active { background-color: var(--m-light-orange); transform: scale(0.96); }
+
+        /* 右側結帳核心區 */
+        .checkout-area {
+            flex: 1.1; background: var(--m-white); border-radius: 15px;
+            display: flex; flex-direction: column; padding: 15px;
+            border: 3px solid var(--m-orange); box-shadow: 0 4px 15px rgba(230, 126, 34, 0.1);
+        }
+        .cart-list { flex: 1; overflow-y: auto; border-bottom: 2px dashed var(--m-light-orange); }
+        .cart-item { 
+            display: flex; justify-content: space-between; align-items: center; 
+            padding: 10px 5px; border-radius: 8px; font-size: 18px; font-weight: bold;
+        }
+        .cart-item.selected { background-color: var(--m-light-orange); border: 2px solid var(--m-orange); }
+
+        /* 金額顯示面板 */
+        .price-panel { margin-top: 10px; }
+        .price-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+        .total-amount { font-size: 36px; color: var(--m-orange); font-weight: 900; }
+        .received-amount { font-size: 32px; color: var(--m-success); font-weight: 900; }
+        .change-amount { font-size: 24px; color: var(--m-dark); font-weight: bold; }
+
+        /* 計算機 */
+        .numpad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 5px; }
+        .numpad button {
+            padding: 12px; font-size: 18px; font-weight: bold; border-radius: 8px;
+            border: 1px solid #DDD; background: #F8F9FA; cursor: pointer;
+        }
+        .btn-action { 
+            grid-column: span 3; padding: 15px; font-size: 20px; font-weight: bold; 
+            border-radius: 10px; border: none; cursor: pointer; color: white; margin-top: 5px;
+        }
+        .btn-confirm { background-color: #5D4037; }
+        .btn-complete { background-color: var(--m-success); }
+
+        #resizer { height: 10px; background-color: var(--m-orange); cursor: row-resize; flex-shrink: 0; }
+        #bottom-section { flex: 1; background: #FFF; padding: 10px 20px; overflow-y: auto; border-top: 2px solid var(--m-orange); }
+        
+        table { width: 100%; border-collapse: collapse; }
+        th { text-align: left; color: var(--m-orange); padding: 10px; border-bottom: 2px solid var(--m-light-orange); position: sticky; top: 0; background: white; }
+        td { padding: 10px; border-bottom: 1px solid #EEE; }
+
+        .btn-close-shop { background-color: #5D4037; color: #FFCCBC; border: none; border-radius: 10px; padding: 15px; font-size: 20px; font-weight: bold; width: 100%; margin-top: 10px; cursor: pointer;}
+        .btn-reset-day { background-color: #fbe9e7; color: var(--m-danger); border: 2px solid var(--m-danger); border-radius: 10px; padding: 10px; font-size: 16px; font-weight: bold; width: 100%; margin-top: 10px; margin-bottom: 20px; cursor: pointer;}
+        .btn-peek { background: var(--m-light-orange); color: var(--m-orange); border: 1px solid var(--m-orange); padding: 4px 12px; border-radius: 20px; font-size: 14px; cursor: pointer; margin-left: 10px; font-weight: bold;}
+
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); justify-content: center; align-items: center; z-index: 1000; }
+        .modal-content { background: white; padding: 25px; border-radius: 20px; width: 420px; text-align: center; }
+        textarea { width: 100%; height: 120px; font-size: 16px; border-radius: 10px; padding: 10px; }
+        #copyArea { width: 100%; height: 200px; font-family: monospace; font-size: 14px; margin-top: 10px; text-align: left;}
+    </style>
+</head>
+<body onclick="deselectItem()">
+
+<header>
+    <div>佳家糕餅 𝑱𝒊𝒂 𝑱𝒊𝒂</div>
+    <button style="background:rgba(0,0,0,0.1); color:white; border:none; padding:5px 12px; border-radius:5px;" onclick="toggleModal('settingsModal', true)">⚙️ 設定</button>
+</header>
+
+<div id="top-section">
+    <div class="product-area" id="productGrid"></div>
+    <div class="checkout-area" onclick="event.stopPropagation()">
+        <div class="cart-list" id="cartList"></div>
+        
+        <div class="price-panel">
+            <div class="price-row">
+                <span>應付總額:</span>
+                <span class="total-amount" id="totalDisplay">$0</span>
+            </div>
+            <div class="price-row" id="receivedRow" style="display:none;">
+                <span>實付金額:</span>
+                <span class="received-amount" id="receivedDisplay">$0</span>
+            </div>
+            <div class="price-row" id="changeRow" style="display:none;">
+                <span>應找零錢:</span>
+                <span class="change-amount" id="changeDisplay">$0</span>
+            </div>
+        </div>
+
+        <div class="numpad" id="numpadArea">
+            <button onclick="pressKey('7')">7</button><button onclick="pressKey('8')">8</button><button onclick="pressKey('9')">9</button>
+            <button onclick="pressKey('4')">4</button><button onclick="pressKey('5')">5</button><button onclick="pressKey('6')">6</button>
+            <button onclick="pressKey('1')">1</button><button onclick="pressKey('2')">2</button><button onclick="pressKey('3')">3</button>
+            <button style="color:var(--m-danger)" onclick="pressKey('C')">C</button><button onclick="pressKey('0')">0</button><button onclick="pressKey('00')">00</button>
+            
+            <button id="mainBtn" class="btn-action btn-confirm" onclick="nextStep()">➡️ 確認金額，進入結帳</button>
+        </div>
+    </div>
+</div>
+
+<div id="resizer"></div>
+
+<div id="bottom-section">
+    <div style="display:flex; align-items:center; margin-bottom:10px;">
+        <h4 style="margin:0; color: var(--m-orange);">今日銷售明細紀錄</h4>
+        <button class="btn-peek" onclick="peekRevenue()">💰 目前營收</button>
+    </div>
+    <table>
+        <thead><tr><th>時間</th><th>內容</th><th>金額</th><th>操作</th></tr></thead>
+        <tbody id="historyBody"></tbody>
+    </table>
+    <button class="btn-close-shop" onclick="handleCloseShop()">辛苦啦~賺好多錢錢 好好休息呦</button>
+    <button class="btn-reset-day" onclick="resetDay()">清除今天的營業 下個營業日繼續賺賺賺!!!</button>
+</div>
+
+<div class="modal" id="settingsModal"><div class="modal-content">
+    <h3>開店產品設定</h3>
+    <textarea id="setupText"></textarea>
+    <button class="btn-action" style="background:var(--m-orange)" onclick="saveSettings()">加油!!!今天也要賺大錢</button>
+    <button style="margin-top:10px; background:none; border:none; color:gray;" onclick="toggleModal('settingsModal', false)">取消</button>
+</div></div>
+
+<div class="modal" id="docModal"><div class="modal-content">
+    <h3>📋 今日營業報告 (Google文件格式)</h3>
+    <p style="font-size:14px; color:#666;">請點擊下方按鈕複製，然後貼到您的 Google 文件中即可！</p>
+    <textarea id="copyArea" readonly></textarea>
+    <button class="btn-action" style="background:var(--m-success)" onclick="copyToClipboard()">一鍵複製內容</button>
+    <button style="margin-top:10px; background:none; border:none; color:gray;" onclick="toggleModal('docModal', false)">關閉</button>
+</div></div>
+
+<script>
+    let products = JSON.parse(localStorage.getItem('jj_v18_products')) || [{name:'蛋黃酥', price:50}, {name:'鳳梨酥', price:35}];
+    let cart = [];
+    let history = JSON.parse(localStorage.getItem('jj_v18_history')) || [];
+    let selectedIndex = -1;
+    let step = 1;
+    let receivedVal = ""; // 實付金額
+    let qtyBuffer = ""; // 數量緩衝
+
+    function init() { renderProducts(); renderHistory(); }
+
+    function renderProducts() {
+        const grid = document.getElementById('productGrid'); grid.innerHTML = '';
+        products.forEach(p => {
+            const card = document.createElement('div');
+            card.className = 'product-card';
+            card.innerHTML = `<div style="font-size:20px; font-weight:800;">${p.name}</div><div style="color:var(--m-orange); font-weight:bold;">$${p.price}</div>`;
+            card.onclick = (e) => { e.stopPropagation(); addToCart(p.name, p.price); };
+            grid.appendChild(card);
+        });
+    }
+
+    function addToCart(name, price) {
+        if (step === 2) return;
+        const idx = cart.findIndex(i => i.name === name);
+        if (idx > -1) { cart[idx].qty++; selectedIndex = idx; } 
+        else { cart.push({ name, price, qty: 1 }); selectedIndex = cart.length - 1; }
+        qtyBuffer = ""; renderCart();
+    }
+
+    function deselectItem() { if(step === 1) { selectedIndex = -1; qtyBuffer = ""; renderCart(); } }
+
+    function renderCart() {
+        const list = document.getElementById('cartList'); list.innerHTML = ''; let total = 0;
+        cart.forEach((item, i) => {
+            const sum = item.price * item.qty; total += sum;
+            const div = document.createElement('div');
+            div.className = `cart-item ${i === selectedIndex ? 'selected' : ''}`;
+            div.onclick = (e) => { e.stopPropagation(); if(step===1){ selectedIndex = i; qtyBuffer = ""; renderCart(); } };
+            div.innerHTML = `<span>${item.name} × ${item.qty}</span><span>$${sum}</span>`;
+            list.appendChild(div);
+        });
+        document.getElementById('totalDisplay').innerText = `$${total}`;
+        
+        // 渲染實付與找零顯示
+        let recNum = parseInt(receivedVal) || 0;
+        document.getElementById('receivedDisplay').innerText = `$${recNum}`;
+        let totalNum = parseInt(document.getElementById('totalDisplay').innerText.replace('$',''));
+        document.getElementById('changeDisplay').innerText = `$${recNum - totalNum > 0 ? recNum - totalNum : 0}`;
+    }
+
+    function pressKey(val) {
+        if (step === 1) {
+            if (selectedIndex === -1) return;
+            if (val === 'C') { qtyBuffer = ""; cart[selectedIndex].qty = 1; }
+            else { qtyBuffer += val; let n = parseInt(qtyBuffer); if (n === 0) { cart.splice(selectedIndex, 1); selectedIndex = -1; } else { cart[selectedIndex].qty = n; } }
+        } else {
+            if (val === 'C') { receivedVal = ""; } else { receivedVal += val; }
+        }
+        renderCart();
+    }
+
+    function nextStep() {
+        if (cart.length === 0) return;
+        if (step === 1) {
+            // 從點餐切換到結帳
+            step = 2; 
+            selectedIndex = -1;
+            receivedVal = ""; // *** 關鍵修正：進入結帳時自動清空上一次的實付金額 ***
+            
+            document.getElementById('receivedRow').style.display = 'flex';
+            document.getElementById('changeRow').style.display = 'flex';
+            const btn = document.getElementById('mainBtn');
+            btn.innerText = "💰 完成訂單，列入紀錄";
+            btn.className = "btn-action btn-complete";
+        } else { completeOrder(); }
+        renderCart();
+    }
+
+    function completeOrder() {
+        const total = parseInt(document.getElementById('totalDisplay').innerText.replace('$',''));
+        const time = new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+        const detail = cart.map(i => `${i.name}(${i.qty})`).join(', ');
+        history.unshift({ time, detail, total });
+        localStorage.setItem('jj_v18_history', JSON.stringify(history));
+        
+        // 重置為點餐狀態
+        step = 1; cart = []; receivedVal = ""; qtyBuffer = "";
+        document.getElementById('receivedRow').style.display = 'none';
+        document.getElementById('changeRow').style.display = 'none';
+        const btn = document.getElementById('mainBtn');
+        btn.innerText = "➡️ 確認金額，進入結帳"; btn.className = "btn-action btn-confirm";
+        renderHistory(); renderCart();
+    }
+
+    function renderHistory() {
+        const body = document.getElementById('historyBody');
+        body.innerHTML = history.map((h, index) => `
+            <tr><td>${h.time}</td><td>${h.detail}</td><td style="color:var(--m-orange); font-weight:bold;">$${h.total}</td>
+            <td><button onclick="deleteH(${index})" style="border:none; background:none; color:red; cursor:pointer;">❌</button></td></tr>`).join('');
+    }
+
+    function deleteH(i) { if(confirm("確定刪除這筆交易？")){ history.splice(i,1); localStorage.setItem('jj_v18_history', JSON.stringify(history)); renderHistory(); }}
+
+    function peekRevenue() {
+        const dailyTotal = history.reduce((sum, h) => sum + h.total, 0);
+        alert(`佳家糕餅 - 目前累計營收：$${dailyTotal} 元`);
+    }
+
+    function resetDay() {
+        if(confirm("⚠️ 注意！這會清空今天所有的銷售明細紀錄。\n確定要清除並開始新的一天嗎？")) {
+            history = []; localStorage.setItem('jj_v18_history', JSON.stringify(history));
+            renderHistory(); alert("紀錄已清除！祝明天生意更好！");
+        }
+    }
+
+    function handleCloseShop() {
+        if (history.length === 0) { alert("今天還沒有紀錄喔！"); return; }
+        const dailyTotal = history.reduce((sum, h) => sum + h.total, 0);
+        let docText = `佳家糕餅 營業報告\n日期：${new Date().toLocaleDateString()}\n----------------------------\n`;
+        history.forEach(h => { docText += `[${h.time}] ${h.detail} --- $${h.total}\n`; });
+        docText += `----------------------------\n今日總進帳：$${dailyTotal} 元\n辛苦了！加油！`;
+        
+        document.getElementById('copyArea').value = docText;
+        toggleModal('docModal', true);
+    }
+
+    function copyToClipboard() {
+        const textArea = document.getElementById('copyArea');
+        textArea.select();
+        document.execCommand('copy');
+        alert("內容已複製！請打開 Google 文件貼上即可存檔！");
+    }
+
+    function toggleModal(id, show) { document.getElementById(id).style.display = show ? 'flex' : 'none'; if(id==='settingsModal' && show) document.getElementById('setupText').value = products.map(p => `${p.name},${p.price}`).join('\n'); }
+    function saveSettings() {
+        const lines = document.getElementById('setupText').value.split('\n');
+        products = lines.map(l => { const [n, p] = l.split(','); return n && p ? {name: n.trim(), price: parseInt(p.trim())} : null; }).filter(x => x);
+        localStorage.setItem('jj_v18_products', JSON.stringify(products)); renderProducts(); toggleModal('settingsModal', false);
+    }
+    init();
+</script>
+</body>
+</html>
